@@ -45,7 +45,7 @@ RUTA_CONFIG = _texto("ruta_config", "/config")             # registro y estado p
 PUID = _entero("PUID", -1)
 PGID = _entero("PGID", -1)
 
-# ---- Tracker UNIT3D (HD-Olimpo...) -------------------------------------------
+# ---- Tracker UNIT3D -------------------------------------------
 # Las claves (api_token, rsskey) y las cookies SOLO se envían a estos dominios.
 TRACKERS = [u.rstrip("/") for u in _lista("tracker_url")]
 TRACKER = TRACKERS[0] if TRACKERS else ""
@@ -73,7 +73,11 @@ DS_DESTINO = _texto("ds_destino").strip("/")      # carpeta compartida, p. ej. v
 DS_DESTINO_PELICULAS = _texto("ds_destino_peliculas").strip("/")
 DS_DESTINO_SERIES = _texto("ds_destino_series").strip("/")
 DS_AVISAR = _si("ds_avisar", "si")                # avisar cuando termina una descarga
-DS_INTERVALO = max(60, _entero("ds_intervalo", 300))
+DS_INTERVALO = max(30, _entero("ds_intervalo", 60))
+
+# ---- Organizador de medios (opcional, en su propio contenedor) ---------------
+# Sin clave: el bot crea la suya y tú la aceptas en el organizador. También vale /conectar.
+ORGANIZADOR_URL = _texto("organizador_url").rstrip("/")
 
 # ---- Alertas (/avisar) -------------------------------------------------------
 AVISOS_INTERVALO = max(600, _entero("avisos_intervalo", 1800))   # segundos; mínimo 10 min

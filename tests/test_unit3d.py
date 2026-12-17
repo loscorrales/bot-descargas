@@ -1,4 +1,4 @@
-"""Búsquedas y versiones en HD-Olimpo con respuestas simuladas de la API de UNIT3D."""
+"""Búsquedas y versiones en un UNIT3D con respuestas simuladas de la API de UNIT3D."""
 
 from urllib.parse import parse_qs, urlparse
 
@@ -11,7 +11,7 @@ def t(id_, name, res, size, seeders, free="0%", double=False, tmdb=693134, cat="
         "resolution": res, "size": size, "seeders": seeders, "freeleech": free, "double_upload": double,
         "uploader": "uploader1", "tmdb_id": tmdb, "imdb_id": 15239678,
         "meta": {"poster": "https://image.tmdb.org/t/p/w92/abc.jpg"},
-        "download_link": f"https://hd-olimpo.club/torrent/download/{id_}.{'a' * 32}"}}
+        "download_link": f"https://tracker.example/torrent/download/{id_}.{'a' * 32}"}}
 
 
 DUNE = [t(1, "Dune Part Two 2024 1080p WEB-DL", "1080p", 8 * 1024 ** 3, 50),
@@ -92,7 +92,7 @@ def test_ficha_torrent_y_entrega_a_carpeta(cfg, http):
             return Respuesta(json_={"data": DUNE[1]})
         return rutas_api(DUNE)(m, u, kw)
     http.rutas = rutas
-    res = analisis.analizar("https://hd-olimpo.club/torrents/80338")
+    res = analisis.analizar("https://tracker.example/torrents/80338")
     assert res[0] == "hecho" and res[2]["titulo"].startswith("Dune")
     assert os.listdir(cfg.RUTA) == ["Dune.Part.Two.2024.2160p.UHD.BluRay.REMUX.torrent"]
     # la descarga del .torrent no lleva la cabecera de la API, solo la rsskey en la URL
@@ -105,7 +105,7 @@ def test_similares_filtra_categoria(cfg, http):
     otra = t(7, "Dune serie 1080p", "1080p", 1e9, 5)
     otra["attributes"]["category_id"] = 2
     http.rutas = rutas_api(DUNE + [otra])
-    ops, ficha = unit3d.similares("https://hd-olimpo.club", "1", "693134", "https://hd-olimpo.club/x")
-    assert len(ops) == 4 and ficha["enlace"] == "https://hd-olimpo.club/x"
+    ops, ficha = unit3d.similares("https://tracker.example", "1", "693134", "https://tracker.example/x")
+    assert len(ops) == 4 and ficha["enlace"] == "https://tracker.example/x"
     q = parse_qs(urlparse(http.llamadas[0]["url"]).query) or http.llamadas[0]["params"]
     assert q["tmdbId"] == "693134"

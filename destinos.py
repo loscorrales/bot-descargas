@@ -10,6 +10,7 @@ from urllib.parse import unquote
 import requests
 
 import config as C
+import organizador
 import seguimiento
 import synology
 from red import abrir, nombre_de_respuesta, sesion
@@ -80,9 +81,11 @@ def guardar_torrent(data, nombre, categoria=None):
         ids = ds.añadir_torrent(data, nombre, destino)
         if C.DS_AVISAR:
             seguimiento.global_().añadir(seguimiento.chat_actual.get(), ids, titulo)
+            organizador.global_().seguir(titulo, seguimiento.chat_actual.get())
         return f"🧲 {titulo} → Download Station" + (f" ({destino})" if destino else "")
     if C.QBIT_URL:
         qbit_añadir(data=data, nombre=nombre)
+        organizador.global_().seguir(titulo, seguimiento.chat_actual.get())
         return f"🧲 {titulo} → qBittorrent"
     destino = ruta_libre(C.RUTA, nombre)
     with open(destino, "wb") as f:

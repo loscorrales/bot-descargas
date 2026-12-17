@@ -17,7 +17,7 @@ services:
       usuario3: ${usuario3:-}
       grupo1: ${grupo1:-}
       grupo2: ${grupo2:-}
-      # Tracker UNIT3D (HD-Olimpo)
+      # Tracker UNIT3D
       tracker_url: ${tracker_url:-}
       rsskey: ${rsskey:-}
       api_token: ${api_token:-}
@@ -32,8 +32,10 @@ services:
       ds_destino_peliculas: ${ds_destino_peliculas:-}
       ds_destino_series: ${ds_destino_series:-}
       ds_avisar: ${ds_avisar:-si}
-      ds_intervalo: ${ds_intervalo:-300}
+      ds_intervalo: ${ds_intervalo:-60}
       ds_verificar_ssl: ${ds_verificar_ssl:-si}
+      # organizador-medios, en su propio contenedor (opcional)
+      organizador_url: ${organizador_url:-}
       # qBittorrent (opcional)
       qbit_url: ${qbit_url:-}
       qbit_user: ${qbit_user:-}

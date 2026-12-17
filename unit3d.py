@@ -1,5 +1,5 @@
 """
-Integración con trackers UNIT3D (HD-Olimpo y similares) a través de su API.
+Integración con trackers UNIT3D a través de su API.
 
 La API solo se usa contra los dominios de `tracker_url`: el api_token y la rsskey
 nunca se envían a otras webs aunque el enlace tenga la misma forma.
@@ -74,6 +74,13 @@ def _si(v):
     return v is True or str(v).lower() in ("1", "true", "yes", "si", "sí")
 
 
+def _bytes(v):
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return 0
+
+
 def marcas(a):
     """Freeleech, doble subida y extras (DV/HDR/Atmos) de un torrent."""
     res = []
@@ -115,7 +122,7 @@ def opcion(base, t):
             "base": " · ".join(p for p in partes if p),
             "titulo": titulo_limpio(nombre), "uploader": a.get("uploader") or "",
             "orden": (muerto, orden_calidad(res + " " + nombre), -_num(seeders), -_num(a.get("size"))),
-            "tmdb": a.get("tmdb_id"), "attrs": a}
+            "tmdb": a.get("tmdb_id"), "tamaño": _bytes(a.get("size")), "attrs": a}
 
 
 def etiquetar(ops, con_titulo):
@@ -161,7 +168,8 @@ def ficha_torrent(base, tid, url):
     ficha = {"poster": poster_grande((a.get("meta") or {}).get("poster")),
              "titulo": a.get("name") or tid, "uploader": a.get("uploader"),
              "tipo": tipo + (f" {' '.join(m)}" if m else ""), "enlace": url}
-    op = {"tipo": "torrent_url", "url": link, "nombre": a.get("name") or tid, "categoria": a.get("category")}
+    op = {"tipo": "torrent_url", "url": link, "nombre": a.get("name") or tid, "categoria": a.get("category"),
+          "tmdb": a.get("tmdb_id"), "tamaño": _bytes(a.get("size")), "etiqueta": "📥 Bajar de todas formas"}
     return op, ficha
 
 

@@ -9,6 +9,7 @@ from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup
 
 import config as C
+import organizador
 import unit3d
 from destinos import descargar_archivo, guardar_magnet, guardar_torrent, nombre_magnet
 from red import RedireccionMagnet, abrir, base_de, leer, nombre_de_respuesta, sesion
@@ -181,11 +182,25 @@ _IMDB = re.compile(r"imdb\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?title/tt(\d{6,9})", r
 _TMDB = re.compile(r"themoviedb\.org/(movie|tv)/(\d+)", re.I)
 
 
+def elegir_version(ops, ficha):
+    tengo = organizador.apuntar(ops)
+    cuantas = "Hay una versión. ¿La quieres?" if len(ops) == 1 else f"Hay {len(ops)} versiones. ¿Cuál quieres?"
+    return ("elegir", (tengo + "\n" if tengo else "") + cuantas, ops, ficha)
+
+
+def bajar_o_preguntar(op, ficha):
+    """Una sola opción: se baja ya, salvo que la tengas o no quepa."""
+    pregunta = organizador.pregunta_antes(op)
+    if pregunta:
+        return ("elegir", pregunta, [dict(op, etiqueta="📥 Bajar de todas formas")], ficha)
+    return ("hecho", ejecutar(op), ficha)
+
+
 def resultado_busqueda(ops, ficha, que):
     if not ops:
         raise Aviso(f"No hay nada en el tracker para «{esc(que)}».")
     if ficha:
-        return ("elegir", f"Hay {len(ops)} versiones. ¿Cuál quieres?", ops, ficha)
+        return elegir_version(ops, ficha)
     return ("elegir", f"He encontrado {len(ops)} resultados para «{que}». ¿Cuál quieres?", ops)
 
 
@@ -216,9 +231,9 @@ def analizar(url):
     if ruta and ruta[0] == "similar" and C.API_TOKEN:
         ops, ficha = unit3d.similares(base, ruta[1], ruta[2], url)
         if len(ops) == 1:
-            return ("hecho", ejecutar(ops[0]), ficha)
+            return bajar_o_preguntar(ops[0], ficha)
         if ops:
-            return ("elegir", f"Hay {len(ops)} versiones. ¿Cuál quieres?", ops, ficha)
+            return elegir_version(ops, ficha)
         raise Aviso("La API no ha devuelto ninguna versión para esa ficha.")
 
     if ruta and ruta[0] == "torrent":
@@ -229,7 +244,7 @@ def analizar(url):
             except Exception as e:
                 log.info("API UNIT3D no disponible para %s (%s); pruebo descarga directa", tid, e)
             else:          # los errores al entregarlo (Download Station...) sí se muestran
-                return ("hecho", ejecutar(op), ficha)
+                return bajar_o_preguntar(op, ficha)
         directos = ([f"{base}/torrent/download/{tid}.{C.RSSKEY}"] if C.RSSKEY else []) + \
                    [f"{base}/torrents/download/{tid}"]
         for du in directos:
