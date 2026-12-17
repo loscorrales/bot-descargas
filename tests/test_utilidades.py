@@ -41,11 +41,11 @@ def test_es_serie():
 
 
 def test_extraer_elementos():
-    texto = ("mira https://hd-olimpo.club/torrents/123, y el hash 0123456789abcdef0123456789abcdef01234567 "
+    texto = ("mira https://tracker.example/torrents/123, y el hash 0123456789abcdef0123456789abcdef01234567 "
              "y tt0133093 y magnet:?xt=urn:btih:ABCDEFABCDEFABCDEFABCDEFABCDEFABCDEFABCD")
-    items = extraer_elementos(texto, ["https://hd-olimpo.club/torrents/123"])
-    assert items[0] == "https://hd-olimpo.club/torrents/123"           # sin duplicar ni coma final
-    assert items.count("https://hd-olimpo.club/torrents/123") == 1
+    items = extraer_elementos(texto, ["https://tracker.example/torrents/123"])
+    assert items[0] == "https://tracker.example/torrents/123"           # sin duplicar ni coma final
+    assert items.count("https://tracker.example/torrents/123") == 1
     assert "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567" in items
     assert "https://www.imdb.com/title/tt0133093/" in items
     # el hash que ya forma parte de un magnet no se duplica
@@ -58,7 +58,7 @@ def test_imdb_dentro_de_url_no_se_duplica():
 
 
 def test_enmascarar(cfg):
-    texto = ("GET https://hd-olimpo.club/torrent/download/5." + "a" * 32 +
+    texto = ("GET https://tracker.example/torrent/download/5." + "a" * 32 +
              " Bearer TOKENAPI1234567890 api_token=TOKENAPI1234567890&x=1 cookie COOKIESECRETA "
              "https://api.telegram.org/bot123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi/getMe")
     limpio = enmascarar(texto)

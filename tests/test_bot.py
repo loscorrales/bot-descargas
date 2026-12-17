@@ -100,7 +100,7 @@ def test_todos_informa_de_cada_resultado(cfg, http, monkeypatch):
 def test_error_no_muestra_claves(cfg):
     import bot
     import requests
-    e = requests.ConnectionError("https://hd-olimpo.club/torrent/download/1." + "a" * 32)
+    e = requests.ConnectionError("https://tracker.example/torrent/download/1." + "a" * 32)
     assert "a" * 32 not in bot.texto_error(e)
     e = ValueError("fallo con " + cfg.API_TOKEN)
     assert cfg.API_TOKEN not in bot.texto_error(e)

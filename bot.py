@@ -4,7 +4,7 @@
 Bot de Telegram para descargar "lo que sea" en tu NAS enviándoselo al bot.
 
 Acepta:
-  - Fichas y páginas de "similares" de trackers UNIT3D (HD-Olimpo...), y búsquedas con /buscar
+  - Fichas y páginas de "similares" de trackers UNIT3D, y búsquedas con /buscar
   - Enlaces de IMDb o TMDB (muestra las versiones que hay en el tracker)
   - Enlace a una web con torrents, enlace directo a un .torrent, magnet o hash (btih)
   - Enlace de vídeo/audio (YouTube, Twitter/X, Instagram, TikTok, Vimeo... todo lo que soporta yt-dlp)
@@ -17,6 +17,7 @@ Basado en https://github.com/tzinm/descargas-bcpt
 """
 
 import asyncio
+import base64
 import io
 import logging
 import logging.handlers
@@ -36,6 +37,7 @@ from telegram.ext import (Application, CallbackQueryHandler, CommandHandler, Con
 import analisis
 import avisos
 import config as C
+import organizador
 import seguimiento
 import synology
 import unit3d
@@ -122,11 +124,11 @@ async def denegar(update: Update):
 async def responder(aviso, msg, texto, **kw):
     """Edita el mensaje de 'Procesando…'; si Telegram no deja, manda uno nuevo."""
     try:
-        await aviso.edit_text(texto, **kw)
+        return await aviso.edit_text(texto, **kw) or aviso
     except Exception as e:
         log.warning("No se pudo editar el mensaje (%s); envío uno nuevo", e)
         try:
-            await msg.reply_text(texto, **kw)
+            return await msg.reply_text(texto, **kw)
         except Exception as e2:
             log.warning("Tampoco con formato (%s); envío texto plano", e2)
             kw.pop("parse_mode", None)
@@ -151,18 +153,27 @@ async def enviar_ficha(aviso, msg, ficha, extra="", markup=None):
     texto = texto_ficha(ficha, extra)
     try:
         if ficha.get("poster"):
-            await msg.reply_photo(ficha["poster"], caption=texto, parse_mode=ParseMode.HTML,
+            puesto = await msg.reply_photo(ficha["poster"], caption=texto, parse_mode=ParseMode.HTML,
                                   reply_markup=markup)
         else:
-            await msg.reply_text(texto, parse_mode=ParseMode.HTML, reply_markup=markup,
-                                 disable_web_page_preview=True)
+            puesto = await msg.reply_text(texto, parse_mode=ParseMode.HTML, reply_markup=markup,
+                                          disable_web_page_preview=True)
         try:
             await aviso.delete()
         except Exception:
             pass
+        return puesto
     except Exception as e:
         log.warning("No se pudo enviar la ficha (%s)", e)
-        await responder(aviso, msg, texto, parse_mode=ParseMode.HTML, reply_markup=markup)
+        return await responder(aviso, msg, texto, parse_mode=ParseMode.HTML, reply_markup=markup)
+
+
+def seguir_en(mensaje, texto):
+    """El avance de lo recién pedido se irá viendo en este mensaje."""
+    titulos = seguimiento.apuntes.get() or []
+    if titulos and getattr(mensaje, "message_id", None):
+        seguimiento.global_().poner_mensaje(titulos, mensaje.chat_id, mensaje.message_id, texto,
+                                            getattr(mensaje, "photo", None))
 
 
 def texto_error(e):
@@ -200,9 +211,11 @@ def sacar_opciones(context, clave):
 async def mostrar_resultado(res, aviso, msg, context):
     if res[0] == "hecho":
         if len(res) > 2 and res[2]:
-            await enviar_ficha(aviso, msg, res[2], f"✅ {esc(res[1])}")
+            extra = f"✅ {esc(res[1])}"
+            seguir_en(await enviar_ficha(aviso, msg, res[2], extra), texto_ficha(res[2], extra))
         else:
-            await responder(aviso, msg, f"✅ {esc(res[1])}", parse_mode=ParseMode.HTML)
+            texto = f"✅ {esc(res[1])}"
+            seguir_en(await responder(aviso, msg, texto, parse_mode=ParseMode.HTML), texto)
         return
 
     pregunta, opciones = res[1], res[2]
@@ -227,6 +240,7 @@ async def en_hilo(funcion, *args):
 async def procesar_item(item, msg, context):
     log.info("Procesando %s", item)
     seguimiento.chat_actual.set(msg.chat_id)
+    seguimiento.apuntes.set([])
     aviso = await msg.reply_text("🔎 Procesando…")
     try:
         if item.startswith("magnet:"):
@@ -295,6 +309,7 @@ AYUDA = """<b>Qué puedes mandarme</b>
 🎬 YouTube, X, Instagram, TikTok… → eliges calidad o solo audio
 📁 Enlace directo o archivo enviado → a la carpeta de archivos
 
+🔗 <code>/conectar</code> → une el bot con organizador-medios: te dice si ya lo tienes, si cabe y cuándo se puede ver. <code>/notificaciones</code> para elegir qué avisa
 📊 <code>/estado</code> → descargas en curso en Download Station
 
 En privado también puedes escribir solo el título para buscarlo."""
@@ -518,6 +533,7 @@ async def elegir(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         pass
     seguimiento.chat_actual.set(q.message.chat_id)
+    seguimiento.apuntes.set([])
     lineas = []
     for o in elegidos:        # uno a uno: si falla uno, los demás siguen y se informa de todo
         try:
@@ -527,7 +543,10 @@ async def elegir(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 log.exception("Error al ejecutar opción")
             nombre = o.get("nombre") or o.get("etiqueta") or ""
             lineas.append(f"{texto_error(e)}" + (f" ({esc(nombre[:60])})" if len(elegidos) > 1 else ""))
-    await editar_eleccion(q, "\n".join(lineas))
+    texto = "\n".join(lineas)
+    await editar_eleccion(q, texto)
+    base = (q.message.caption_html or "") + "\n\n" if q.message.photo else ""
+    seguir_en(q.message, base + texto)
 
 
 MAX_TORRENTS_ZIP = 50
@@ -607,11 +626,130 @@ async def revisar_descargas(context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         log.warning("No se pudo consultar Download Station: %s", e)
         return
-    for chat, texto in await asyncio.to_thread(seg.revisar, tareas):
+    for chat, m, texto in seg.avances(tareas, lambda t: t in organizador.global_().esperando):
+        try:
+            if m["foto"]:
+                await context.bot.edit_message_caption(chat_id=chat, message_id=m["id"], caption=texto[:1024],
+                                                       parse_mode=ParseMode.HTML)
+            else:
+                await context.bot.edit_message_text(texto, chat_id=chat, message_id=m["id"], parse_mode=ParseMode.HTML)
+        except Exception as e:
+            log.info("No se pudo actualizar el avance: %s", e)
+    callar = organizador.global_().terminada
+    for chat, texto in await asyncio.to_thread(lambda: seg.revisar(tareas, callar=callar)):
         try:
             await context.bot.send_message(chat, esc(texto), parse_mode=ParseMode.HTML)
         except Exception as e:
             log.warning("No se pudo avisar al chat %s: %s", chat, e)
+
+
+# --------------------------------------------------------------------------
+# Organizador de medios (otro contenedor, opcional)
+# --------------------------------------------------------------------------
+async def cmd_conectar(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = update.effective_message
+    if not autorizado(update):
+        return await denegar(update)
+    if update.effective_chat.id not in C.USUARIOS:          # en un grupo lo podría cambiar cualquiera
+        return await msg.reply_text("Escríbemelo en privado.")
+    org = organizador.global_()
+    url = " ".join(context.args or []).strip() or org.url or C.ORGANIZADOR_URL
+    if url.lower() == "no":
+        org.desconectar()
+        return await msg.reply_text("Desconectado del organizador.")
+    if not url:
+        return await msg.reply_text("En el organizador: Ajustes → Bot de descargas → Conectar. Te dirá qué escribirme.")
+    try:
+        codigo = await asyncio.to_thread(org.emparejar, url, msg.chat_id)
+    except Exception as e:
+        return await msg.reply_text(texto_error(e), parse_mode=ParseMode.HTML)
+    await msg.reply_text(texto_codigo(codigo) if codigo else "✅ Conectado con el organizador.", parse_mode=ParseMode.HTML)
+
+
+def texto_codigo(codigo):
+    return f"🔗 Código <b>{esc(codigo)}</b>\nSi en el organizador ves el mismo, pulsa «Permitir»."
+
+
+async def revisar_organizador(context: ContextTypes.DEFAULT_TYPE):
+    """Tarea periódica: termina de conectar y trae lo que ya está en la biblioteca."""
+    org = organizador.global_()
+    if not org.conectado:
+        if org.clave and await asyncio.to_thread(org.comprobar):
+            if org.chat:
+                await context.bot.send_message(org.chat, "✅ Conectado con el organizador. Te diré si ya tienes algo, si cabe y cuándo se puede ver.")
+        elif C.ORGANIZADOR_URL:                              # puesto en el contenedor: pide permiso solo
+            try:
+                codigo = await asyncio.to_thread(org.emparejar, C.ORGANIZADOR_URL, org.chat or min(C.USUARIOS, default=None))
+            except Aviso:
+                return                                        # aún no han abierto la puerta
+            if codigo and org.chat and context.bot_data.get("codigo") != codigo:
+                context.bot_data["codigo"] = codigo
+                await context.bot.send_message(org.chat, texto_codigo(codigo), parse_mode=ParseMode.HTML)
+        return
+    for chat, x in await asyncio.to_thread(org.novedades):
+        await enviar_novedad(context.bot, chat, x)
+
+
+async def enviar_novedad(bot, chat, x):
+    otras = x.get("otras") or []
+    botones = [[InlineKeyboardButton(f"🗑 Quitar la de {o['texto']}"[:64], callback_data=f"org|quitar|{o['id']}")] for o in otras]
+    if botones:
+        botones.append([InlineKeyboardButton("Quedarme con todas", callback_data="org|todas|")])
+    markup = InlineKeyboardMarkup(botones) if botones else None
+    foto = base64.b64decode(x["imagen"]) if x.get("imagen") else x.get("foto")
+    try:
+        if foto:
+            return await bot.send_photo(chat, foto, caption=x["texto"], parse_mode=ParseMode.HTML, reply_markup=markup)
+    except Exception as e:
+        log.info("La carátula no se pudo enviar (%s); va solo el texto", e)
+    try:
+        await bot.send_message(chat, x["texto"], parse_mode=ParseMode.HTML, reply_markup=markup, disable_web_page_preview=True)
+    except Exception as e:
+        log.warning("No se pudo avisar al chat %s: %s", chat, e)
+
+
+DIBUJO = {"ya": "🔔", "manana": "☀️", "no": "🔕"}
+MENU = "¿Qué quieres que te avise el organizador? Toca para cambiar:\n🔔 al momento · ☀️ por la mañana, todo junto · 🔕 nunca"
+
+
+def teclado_notificaciones(lista):
+    return InlineKeyboardMarkup([[InlineKeyboardButton(f"{DIBUJO.get(a['modo'], '')} {a['nombre']}"[:64],
+                                                       callback_data=f"org|aviso|{a['id']}")] for a in lista])
+
+
+async def cmd_notificaciones(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not autorizado(update):
+        return await denegar(update)
+    msg, org = update.effective_message, organizador.global_()
+    if not org.conectado:
+        return await msg.reply_text("Primero conéctame con el organizador: /conectar")
+    try:
+        lista = await asyncio.to_thread(org.avisos)
+    except Exception as e:
+        return await msg.reply_text(texto_error(e), parse_mode=ParseMode.HTML)
+    await msg.reply_text(MENU, reply_markup=teclado_notificaciones(lista))
+
+
+async def cb_organizador(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q, org = update.callback_query, organizador.global_()
+    if not autorizado(update):
+        return await q.answer("No autorizado")
+    _, orden, cual = (q.data.split("|", 2) + ["", ""])[:3]
+    await q.answer()
+    try:
+        if orden == "aviso":
+            lista = await asyncio.to_thread(org.avisos, cual)
+            return await q.edit_message_reply_markup(reply_markup=teclado_notificaciones(lista))
+        if orden == "todas":
+            return await q.edit_message_reply_markup(reply_markup=None)
+        if orden == "quitar":
+            texto = await asyncio.to_thread(org.quitar, cual)
+            quedan = [f for f in (q.message.reply_markup.inline_keyboard if q.message.reply_markup else [])
+                      if f[0].callback_data not in (q.data, "org|todas|")]
+            await q.edit_message_reply_markup(reply_markup=InlineKeyboardMarkup(quedan) if quedan else None)
+            await q.message.reply_text("🗑 " + texto)
+    except Exception as e:
+        await q.message.reply_text(texto_error(e), parse_mode=ParseMode.HTML)
 
 
 async def error(update, context):
@@ -626,9 +764,11 @@ async def al_arrancar(app: Application):
             app.job_queue.run_repeating(revisar_avisos, interval=C.AVISOS_INTERVALO, first=120)
         else:
             log.warning("Sin job-queue: /avisar no funcionará (instala python-telegram-bot[job-queue]).")
+    if app.job_queue:
+        app.job_queue.run_repeating(revisar_organizador, interval=30, first=10)
     if synology.cliente() and C.DS_AVISAR:
         if app.job_queue:
-            app.job_queue.run_repeating(revisar_descargas, interval=C.DS_INTERVALO, first=60)
+            app.job_queue.run_repeating(revisar_descargas, interval=C.DS_INTERVALO, first=30)
         else:
             log.warning("Sin job-queue: no se avisará al terminar las descargas "
                         "(instala python-telegram-bot[job-queue]).")
@@ -656,10 +796,13 @@ def main():
     app.add_handler(CommandHandler("perfil", cmd_perfil))
     app.add_handler(CommandHandler("avisar", cmd_avisar))
     app.add_handler(CommandHandler("avisos", cmd_avisos))
+    app.add_handler(CommandHandler("conectar", cmd_conectar))
+    app.add_handler(CommandHandler("notificaciones", cmd_notificaciones))
     app.add_handler(MessageHandler(filters.Document.ALL | filters.VIDEO | filters.AUDIO
                                    | filters.VOICE | filters.PHOTO, recibir_fichero))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, recibir_texto))
     app.add_handler(CallbackQueryHandler(cb_avisos, pattern=r"^av\|"))
+    app.add_handler(CallbackQueryHandler(cb_organizador, pattern=r"^org\|"))
     app.add_handler(CallbackQueryHandler(elegir))
     app.add_error_handler(error)
     destino = ("Download Station" if synology.cliente() else

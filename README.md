@@ -2,7 +2,7 @@
 
 Bot de Telegram que centraliza las descargas de un NAS. Recibe enlaces, magnets, hashes, búsquedas o archivos por Telegram y los entrega al destino adecuado: **Download Station** (por API), qBittorrent o una carpeta vigilada para los torrents, y una carpeta de descargas para vídeos y archivos directos.
 
-Pensado para NAS domésticos (Synology, OpenMediaVault, QNAP…) gestionados con Docker o Portainer. Incluye integración específica con trackers basados en **UNIT3D** (por ejemplo, HD-Olimpo): búsquedas, selección de versiones con botones, fichas con carátula y marcas de freeleech.
+Pensado para NAS domésticos (Synology, OpenMediaVault, QNAP…) gestionados con Docker o Portainer. Incluye integración específica con trackers basados en **UNIT3D**: búsquedas, selección de versiones con botones, fichas con carátula y marcas de freeleech.
 
 Proyecto derivado de [tzinm/descargas-bcpt](https://github.com/tzinm/descargas-bcpt).
 
@@ -46,12 +46,14 @@ Proyecto derivado de [tzinm/descargas-bcpt](https://github.com/tzinm/descargas-b
 | Fotos (pósters) | Se ignoran; solo se procesan los enlaces del pie de foto. |
 | Varios elementos en un mensaje | Se procesan todos, de forma independiente. |
 
-Comandos: `/buscar`, `/avisar`, `/avisos`, `/perfil`, `/estado` (descargas en curso en Download Station), `/ayuda` (o `/start`).
+Comandos: `/buscar`, `/avisar`, `/avisos`, `/perfil`, `/conectar`, `/notificaciones`, `/estado` (descargas en curso en Download Station), `/ayuda` (o `/start`).
 
 Otras características:
 
 - **Download Station por API**: carpeta de destino según sea película o serie, aviso por Telegram cuando termina la descarga y errores claros («la tarea ya existe», «la carpeta de destino no existe»…).
 - **Las claves del tracker solo viajan a tu tracker**: `api_token`, `rsskey` y `cookies` se envían únicamente a los dominios de `tracker_url`.
+- **Avance en el mismo mensaje**: con Download Station, la ficha va enseñando cuánto lleva y cuánto queda.
+- **[Organizador de medios](#organizador-de-medios) (opcional)**: te dice si ya lo tienes, si cabe y cuándo se puede ver.
 - Registro sin claves, con rotación, en el volumen `/config`.
 - Control de acceso por lista blanca de usuarios y grupos. En grupos no contesta a quien no tiene permiso.
 - Procesamiento concurrente: una descarga larga no bloquea el resto de mensajes.
@@ -175,7 +177,7 @@ La imagen tiene que ser **pública** (en GitHub: *Packages → bot-descargas →
 mkdir -p /volume1/docker/bot-descargas/config
 cd /volume1/docker/bot-descargas
 vi bot.env            # variables, una por línea y SIN comillas:
-                      #   token=…  usuario1=…  tracker_url=https://hd-olimpo.club  rsskey=…  api_token=…
+                      #   token=…  usuario1=…  tracker_url=https://tracker.example  rsskey=…  api_token=…
                       #   TZ=Europe/Madrid  PUID=1026  PGID=100   (PUID/PGID: ver «id TU_USUARIO»)
 chmod 600 bot.env
 
@@ -207,7 +209,7 @@ docker compose up -d --build
 
 ```bash
 docker logs bot-descargas
-# … INFO - bot - Bot iniciado. Torrents → Download Station | Archivos → /home/archivos | Tracker: https://hd-olimpo.club | yt-dlp: sí
+# … INFO - bot - Bot iniciado. Torrents → Download Station | Archivos → /home/archivos | Tracker: https://tracker.example | yt-dlp: sí
 ```
 
 ---
@@ -233,7 +235,7 @@ Toda la configuración se hace con variables de entorno. Hay una plantilla en [`
 
 | Variable | Descripción |
 |---|---|
-| `tracker_url` | URL del tracker, p. ej. `https://hd-olimpo.club`. Admite varios separados por comas. **Sin ella no se usan `api_token`, `rsskey` ni `cookies`.** |
+| `tracker_url` | URL del tracker, p. ej. `https://tracker.example`. Admite varios separados por comas. **Sin ella no se usan `api_token`, `rsskey` ni `cookies`.** |
 | `rsskey` | Clave RSS del perfil. Permite descargar `/torrent/download/<id>.<rsskey>` sin sesión. |
 | `api_token` | Clave API del perfil. Habilita `/buscar`, `/avisar`, `/perfil`, IMDb/TMDB, las páginas de similares, las carátulas y los metadatos. |
 | `avisos_intervalo` | Cada cuántos segundos se revisan los avisos de `/avisar`. Por defecto `1800` (30 min); mínimo `600`. |
@@ -248,7 +250,7 @@ Toda la configuración se hace con variables de entorno. Hay una plantilla en [`
 | `ds_destino_peliculas` | `ds_destino` | Carpeta para películas. |
 | `ds_destino_series` | `ds_destino` | Carpeta para series (por categoría del tracker o por `S01E02` en el nombre). |
 | `ds_avisar` | `si` | Avisar por Telegram cuando termina una descarga. |
-| `ds_intervalo` | `300` | Cada cuántos segundos se revisan las descargas (mínimo 60). |
+| `ds_intervalo` | `60` | Cada cuántos segundos se revisan las descargas (mínimo 30). |
 | `ds_verificar_ssl` | `si` | `no` si usas `https` con el certificado autofirmado del NAS. |
 
 ### Otras webs y clientes
@@ -267,6 +269,24 @@ Toda la configuración se hace con variables de entorno. Hay una plantilla en [`
 | `ruta_archivos` | `/home/archivos` | Ruta interna de destino de vídeos y archivos. |
 | `ruta_config` | `/config` | Registro y estado persistente. |
 | `TZ` | — | Zona horaria de los registros. |
+
+### Organizador de medios
+
+Opcional. [organizador-medios](https://github.com/loscorrales/organizador-medios) (2.24 o posterior) renombra y ordena lo que bajas. Cada uno sigue en su contenedor y, si uno se apaga, el otro funciona igual.
+
+| Variable | Descripción |
+|---|---|
+| `organizador_url` | p. ej. `http://192.168.1.10:8765`. El bot pide permiso solo en cuanto pulsas «Conectar» en el organizador. |
+
+Sin la variable, en el organizador ve a *Ajustes → Bot de descargas → Conectar* y escribe al bot, en privado, la línea que te enseña (`/conectar http://…`). Comprueba que el código coincide y pulsa «Permitir». `/conectar no` los separa.
+
+Una vez conectados:
+
+- Si ya tienes el título o no cabe, pregunta antes de bajarlo. En la lista de versiones marca con 🚫 las que no caben.
+- Cuando está en la biblioteca, manda la ficha con un botón para quitar la versión que ya tenías.
+- `/notificaciones` elige qué avisa el organizador.
+
+La clave la genera el bot, se guarda en `/config/organizador.json` (permisos `0600`) y solo se envía a esa dirección.
 
 ### Solo para el `docker-compose.yml`
 
@@ -287,7 +307,7 @@ Prioridad para los torrents: Download Station (`ds_url`) → qBittorrent (`qbit_
 |---|---|
 | `/home/descargas` | Carpeta vigilada del cliente torrent (solo si no usas una API). |
 | `/home/archivos` | Vídeos de yt-dlp, descargas directas y archivos recibidos. |
-| `/config` | `bot.log` (con rotación), `avisos.json` (alertas de `/avisar`) y `seguimiento.json` (descargas pendientes de aviso). |
+| `/config` | `bot.log` (con rotación), `avisos.json` (alertas de `/avisar`) `seguimiento.json` (descargas pendientes de aviso) y `organizador.json` (conexión con organizador-medios). |
 
 En el compose, la carpeta del NAS de cada volumen se indica con `carpeta_vigilada`, `carpeta_descargas` y `carpeta_config`. Con `docker run` o en un stack propio, se ponen directamente en `-v` / `volumes:`.
 
@@ -409,7 +429,7 @@ Problemas frecuentes:
 
 ## Actualizar desde la versión anterior
 
-1. **Añade `tracker_url`** (p. ej. `tracker_url=https://hd-olimpo.club`). Sin ella, el bot ya no envía `api_token`, `rsskey` ni `cookies` a ningún sitio.
+1. **Añade `tracker_url`** (p. ej. `tracker_url=https://tracker.example`). Sin ella, el bot ya no envía `api_token`, `rsskey` ni `cookies` a ningún sitio.
 2. Añade el volumen `/config` (registro y avisos): variable `carpeta_config`. El registro ya no está en `/tmp/bot.log`.
 3. El `docker-compose.yml` ahora toma las carpetas de `carpeta_vigilada`, `carpeta_descargas` y `carpeta_config`.
 4. Si usas Download Station, configura `ds_url`, `ds_user` y `ds_pass` (ver [Download Station](#download-station)).
@@ -449,6 +469,7 @@ python -m pytest -q tests
 ├── synology.py          # API de Download Station
 ├── destinos.py          # Entrega a Download Station / qBittorrent / carpetas
 ├── seguimiento.py       # Descargas pendientes de aviso (persistente)
+├── organizador.py       # Conexión con organizador-medios
 ├── avisos.py            # Alertas de /avisar (persistente)
 ├── red.py               # HTTP: cookies por dominio, redirecciones, lecturas acotadas
 ├── utilidades.py        # bencode, nombres, calidad, ocultar claves

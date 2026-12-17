@@ -79,7 +79,7 @@ def test_perfil_numeros_y_textos(cfg, http):
         "ratio": "2.00", "buffer": 1024 ** 4, "seeding": 120, "leeching": 2, "seedbonus": "15432.10",
         "hit_and_runs": 0})
     p = unit3d.perfil()
-    assert http.llamadas[0]["url"] == "https://hd-olimpo.club/api/user"
+    assert http.llamadas[0]["url"] == "https://tracker.example/api/user"
     assert p["subido"] == "3.00 TiB" and p["bajado"] == "1.50 TiB" and p["buffer"] == "1.00 TiB"
     assert p["ratio"] == "2.00" and p["hnr"] == 0 and p["grupo"] == "Power User"
 

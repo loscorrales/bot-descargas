@@ -107,7 +107,7 @@ def http(monkeypatch):
 def cfg(monkeypatch, tmp_path):
     """Configuración limpia para cada test."""
     import config as C
-    valores = {"TRACKERS": ["https://hd-olimpo.club"], "TRACKER": "https://hd-olimpo.club",
+    valores = {"TRACKERS": ["https://tracker.example"], "TRACKER": "https://tracker.example",
                "API_TOKEN": "TOKENAPI1234567890", "RSSKEY": "a" * 32, "COOKIES": "sesion=COOKIESECRETA",
                "COOKIES_DOMINIOS": [], "QBIT_URL": "", "DS_URL": "", "DS_USER": "", "DS_PASS": "",
                "DS_DESTINO": "", "DS_DESTINO_PELICULAS": "", "DS_DESTINO_SERIES": "",
