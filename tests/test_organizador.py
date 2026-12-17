@@ -135,3 +135,13 @@ def test_avance_en_el_mismo_mensaje(tmp_path):
     assert "Ordenándolo" in s.avances([t], lambda n: True)[0][2]
     assert s.revisar([t], callar=lambda n, x: True) == [] and not s.pendientes
     apuntes.set(None)
+
+
+def test_tambien_sigue_lo_de_la_carpeta_vigilada(org, http):
+    import destinos
+    import seguimiento
+    conectar(org)
+    ficha = seguimiento.chat_actual.set(111)
+    destinos.guardar_torrent(b"d4:infodee", "Dune.2024.mkv.torrent")
+    seguimiento.chat_actual.reset(ficha)
+    assert org.esperando["Dune.2024.mkv"]["chat"] == 111
