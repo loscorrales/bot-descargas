@@ -90,6 +90,7 @@ def guardar_torrent(data, nombre, categoria=None):
     destino = ruta_libre(C.RUTA, nombre)
     with open(destino, "wb") as f:
         f.write(data)
+    organizador.global_().seguir(titulo, seguimiento.chat_actual.get())
     return f"🧲 {os.path.basename(destino)}"
 
 
