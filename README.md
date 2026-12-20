@@ -284,7 +284,7 @@ Una vez conectados:
 
 - Si ya tienes el título o no cabe, pregunta antes de bajarlo. En la lista de versiones marca con 🚫 las que no caben.
 - Cuando está en la biblioteca, manda la ficha con un botón para quitar la versión que ya tenías.
-- `/notificaciones` elige qué avisa el organizador.
+- `/notificaciones` elige qué avisa el organizador y si te pregunta. En la web del organizador (Ajustes → Avisos) eliges qué llega por este bot: lo que te pregunte llega con sus botones (reanudar un torrent, actualizar, elegir qué es algo…).
 
 La clave la genera el bot, se guarda en `/config/organizador.json` (permisos `0600`) y solo se envía a esa dirección.
 

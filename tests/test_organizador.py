@@ -145,3 +145,23 @@ def test_tambien_sigue_lo_de_la_carpeta_vigilada(org, http):
     destinos.guardar_torrent(b"d4:infodee", "Dune.2024.mkv.torrent")
     seguimiento.chat_actual.reset(ficha)
     assert org.esperando["Dune.2024.mkv"]["chat"] == 111
+
+
+def test_avisos_elegidos_por_aqui_con_botones(org):
+    import bot
+    conectar(org)
+    org.chat = 111
+    org.falso["novedades"] = {"listos": [{"id": "z", "nombre": "", "texto": "⚠️ Parado", "foto": "", "imagen": "", "otras": [],
+                                          "botones": [{"id": "b1", "texto": "▶️ Reanudar"}, {"id": "b2", "texto": "Dejarlo"}]}]}
+    lista = org.novedades()                                     # sin haber pedido nada, también llega
+    assert [(c, x["texto"]) for c, x in lista] == [(111, "⚠️ Parado")]
+    enviados = []
+
+    class Bot:
+        async def send_message(self, chat, texto, **kw):
+            enviados.append((chat, texto, kw["reply_markup"]))
+    asyncio.run(bot.enviar_novedad(Bot(), 111, lista[0][1]))
+    teclas = [f[0] for f in enviados[0][2].a[0]]
+    assert [(t.a[0], t.k["callback_data"]) for t in teclas] == [("▶️ Reanudar", "org|boton|b1"), ("Dejarlo", "org|boton|b2")]
+    org.falso["boton"] = {"texto": "▶️ Reanudado.", "final": True}
+    assert org.boton("b1") == ("▶️ Reanudado.", True)

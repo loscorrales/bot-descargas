@@ -124,6 +124,11 @@ class Organizador:
     def quitar(self, id_):
         return self._pedir("quitar", {"id": id_}, espera=40).get("texto") or "Hecho."
 
+    def boton(self, id_):
+        """Un botón de un aviso del organizador. (qué decir, si ya está resuelto)."""
+        r = self._pedir("boton", {"id": id_}, espera=60)
+        return r.get("texto") or "Hecho.", bool(r.get("final", True))
+
     def avisos(self, cambiar=None):
         return self._pedir("avisos", {"cambiar": cambiar}).get("avisos") or []
 
@@ -154,7 +159,7 @@ class Organizador:
         ahora = ahora or time.time()
         salida = []
         with self._lock:
-            if not self.conectado or not (self.esperando or self.recibidos):
+            if not self.conectado:                    # también lo que eliges recibir por aquí, no solo lo pedido
                 return []
             try:
                 listos = self._pedir("novedades", {"recibidos": self.recibidos}).get("listos") or []
