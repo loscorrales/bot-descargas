@@ -695,6 +695,9 @@ async def enviar_novedad(bot, chat, x):
     botones = [[InlineKeyboardButton(f"🗑 Quitar la de {o['texto']}"[:64], callback_data=f"org|quitar|{o['id']}")] for o in otras]
     if botones:
         botones.append([InlineKeyboardButton("Quedarme con todas", callback_data="org|todas|")])
+    # Lo que has elegido que te pregunte el organizador por este bot: cada botón lleva solo un id.
+    botones += [[InlineKeyboardButton(str(b.get("texto"))[:64], callback_data=f"org|boton|{b.get('id')}"[:64])]
+                for b in x.get("botones") or [] if b.get("id")]
     markup = InlineKeyboardMarkup(botones) if botones else None
     foto = base64.b64decode(x["imagen"]) if x.get("imagen") else x.get("foto")
     try:
@@ -708,12 +711,13 @@ async def enviar_novedad(bot, chat, x):
         log.warning("No se pudo avisar al chat %s: %s", chat, e)
 
 
-DIBUJO = {"ya": "🔔", "manana": "☀️", "no": "🔕"}
-MENU = "¿Qué quieres que te avise el organizador? Toca para cambiar:\n🔔 al momento · ☀️ por la mañana, todo junto · 🔕 nunca"
+DIBUJO = {"ya": "🔔", "manana": "☀️", "preguntar": "❓", "no": "🔕"}
+MENU = ("¿Qué quieres que te avise el organizador? Toca para cambiar:\n🔔 al momento · ☀️ por la mañana, todo junto · ❓ preguntarme · 🔕 nunca\n"
+        "Por qué bot llega cada cosa se elige en la web del organizador, en Ajustes → Avisos.")
 
 
 def teclado_notificaciones(lista):
-    return InlineKeyboardMarkup([[InlineKeyboardButton(f"{DIBUJO.get(a['modo'], '')} {a['nombre']}"[:64],
+    return InlineKeyboardMarkup([[InlineKeyboardButton(f"{DIBUJO.get(a['modo'], '')} {a['nombre']}{' · aquí' if a.get('bot') == 'descargas' else ''}"[:64],
                                                        callback_data=f"org|aviso|{a['id']}")] for a in lista])
 
 
@@ -742,6 +746,11 @@ async def cb_organizador(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return await q.edit_message_reply_markup(reply_markup=teclado_notificaciones(lista))
         if orden == "todas":
             return await q.edit_message_reply_markup(reply_markup=None)
+        if orden == "boton":
+            texto, final = await asyncio.to_thread(org.boton, cual)
+            if final:
+                await q.edit_message_reply_markup(reply_markup=None)
+            return await q.message.reply_text(texto)
         if orden == "quitar":
             texto = await asyncio.to_thread(org.quitar, cual)
             quedan = [f for f in (q.message.reply_markup.inline_keyboard if q.message.reply_markup else [])
