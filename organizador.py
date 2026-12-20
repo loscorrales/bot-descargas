@@ -170,6 +170,10 @@ class Organizador:
                 nuevos = []
             for x in nuevos:
                 e = self.esperando.get(x.get("nombre"))
+                if x.get("callar"):                    # el organizador lo avisa por su bot: aquí no se manda nada
+                    if e:
+                        e["fin"], e["visto"] = e["fin"] or ahora, True
+                    continue
                 if e or self.chat:
                     salida.append((e["chat"] if e else self.chat, x))
                 if e:

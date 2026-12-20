@@ -165,3 +165,13 @@ def test_avisos_elegidos_por_aqui_con_botones(org):
     assert [(t.a[0], t.k["callback_data"]) for t in teclas] == [("▶️ Reanudar", "org|boton|b1"), ("Dejarlo", "org|boton|b2")]
     org.falso["boton"] = {"texto": "▶️ Reanudado.", "final": True}
     assert org.boton("b1") == ("▶️ Reanudado.", True)
+
+
+def test_si_el_organizador_lo_avisa_por_su_bot_aqui_nada(org):
+    conectar(org)
+    org.seguir("Dune.mkv", 222)
+    assert org.terminada("Dune.mkv", "✅ Descarga terminada")
+    fin = org.esperando["Dune.mkv"]["fin"]
+    org.falso["novedades"] = {"listos": [{"id": "c", "nombre": "Dune.mkv", "callar": True, "texto": "", "otras": []}]}
+    assert org.novedades(fin + 10) == []
+    assert org.novedades(fin + 99999) == [] and not org.esperando             # tampoco el aviso de repuesto
